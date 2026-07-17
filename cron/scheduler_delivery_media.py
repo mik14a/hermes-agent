@@ -11,12 +11,13 @@ _IMAGE_EXTS = frozenset({'.jpg', '.jpeg', '.png', '.webp', '.gif'})
 
 def _send_media_via_adapter(
     adapter, chat_id: str, media_files: list, metadata: dict | None, loop, job: dict, platform=None,
-    *, force_document: bool = False,
+    *, force_document: bool = False, image_caption: str | None = None,
 ) -> list:
     """Send MEDIA files as native attachments (routed by extension, as in
     _process_message_background). ``force_document`` (``[[as_document]]``) sends images as
-    documents, unrecompressed, as the gateway does. Returns per-file error strings so a dropped
-    attachment surfaces in run status, not just the gateway log."""
+    documents, unrecompressed, as the gateway does. ``image_caption`` rides on the first still
+    image when the caller partitioned text onto a native caption. Returns per-file error strings
+    so a dropped attachment surfaces in run status, not just the gateway log."""
     from cron.scheduler_delivery import _note_target_error
     from cron import scheduler_script as _script
     from gateway.platforms.base import (
@@ -37,9 +38,10 @@ def _send_media_via_adapter(
             errors.append(f"attachment dropped by media path policy: {raw_path}")
 
     route_platform = platform if platform is not None else getattr(adapter, "platform", None)
-    for media_path, _is_voice in media_files:
+    for idx, (media_path, _is_voice) in enumerate(media_files):
         try:
             ext = Path(media_path).suffix.lower()
+            caption = image_caption if idx == 0 and image_caption else None
             if should_send_media_as_audio(route_platform, ext, is_voice=_is_voice):
                 method, path_kw = "send_voice", "audio_path"
             elif ext in _VIDEO_EXTS:
@@ -52,6 +54,8 @@ def _send_media_via_adapter(
             # transcodes non-Opus only when it is set), matching the gateway dispatch
             # in BasePlatformAdapter._send_one.
             extra = {"is_voice": _is_voice} if method == "send_voice" else {}
+            if caption and method == "send_image_file":
+                extra["caption"] = caption
             coro = getattr(adapter, method)(
                 chat_id=chat_id, metadata=metadata, **{path_kw: media_path}, **extra)
             future = safe_schedule_threadsafe(coro, loop)

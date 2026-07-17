@@ -1469,7 +1469,9 @@ def _resolve_named_dm_topic(t: _TargetDelivery, topic_name: str, metadata: dict,
 
 def _live_send_media(
     t: _TargetDelivery, media_metadata: dict, media_files: list, delivery_errors: list,
-    unverified_targets: list, topic_name: Optional[str] = None) -> None:
+    unverified_targets: list, topic_name: Optional[str] = None,
+    image_caption: str | None = None,
+) -> None:
     """Send extracted media as native attachments with the same routing as the text send."""
     routed_media_metadata = dict(media_metadata or {})
     if t.is_relay:
@@ -1482,7 +1484,7 @@ def _live_send_media(
                 routed_media_metadata["scope_id"] = logical_home.scope_id
     _media_errors = _send_media_via_adapter(
         t.runtime_adapter, t.chat_id, media_files, routed_media_metadata or None, t.loop, t.job,
-        platform=t.platform, force_document=t.force_document,
+        platform=t.platform, force_document=t.force_document, image_caption=image_caption,
     )
     if (topic_name and len(media_files) == sum("thread not found" in e.lower() for e in _media_errors)
             and _resolve_named_dm_topic(t, topic_name, routed_media_metadata, delivery_errors,
@@ -1490,7 +1492,7 @@ def _live_send_media(
         # The named topic vanished (a media-only job never runs the router's text refresh): recreate once.
         _media_errors = _send_media_via_adapter(
             t.runtime_adapter, t.chat_id, media_files, routed_media_metadata, t.loop, t.job,
-            platform=t.platform, force_document=t.force_document)
+            platform=t.platform, force_document=t.force_document, image_caption=image_caption)
     if t.job.pop("_media_ack_lost", False) and t.where not in unverified_targets:
         unverified_targets.append(t.where)
     # Surface per-file failures into run status: text delivered but attachment lost is not ok.
@@ -1558,9 +1560,10 @@ def _deliver_via_live_adapter(
     route_thread_id, route_metadata, media_metadata = _live_route_metadata(t)
     delivered = False
     try:
-        # Send cleaned text (MEDIA tags stripped) through the gateway's DeliveryRouter so it gets
-        # the same platform routing as live messages (Telegram's three-mode topic routing).
-        text_to_send = cleaned_text.strip()
+        from gateway.platforms.base import BasePlatformAdapter
+        text_to_send, media_files, image_caption = BasePlatformAdapter.partition_text_and_image_caption(
+            cleaned_text, media_files, platform=t.platform_name)
+        text_to_send = text_to_send.strip()
         adapter_ok, timed_out, delivered_message_id = True, False, None
         if not text_to_send and not media_files:
             # Fail closed so the run reports the empty payload.
@@ -1585,7 +1588,9 @@ def _deliver_via_live_adapter(
             adapter_ok = _resolve_named_dm_topic(
                 t, topic_name, media_metadata, delivery_errors, len(media_files), refresh=False) or bool(text_to_send)
         if adapter_ok and not timed_out and media_files:
-            _live_send_media(t, media_metadata, media_files, delivery_errors, unverified_targets, topic_name)
+            _live_send_media(
+                t, media_metadata, media_files, delivery_errors, unverified_targets, topic_name,
+                image_caption=image_caption)
         elif timed_out and media_files:
             _note_target_error(job, f"{len(media_files)} media attachment(s) not delivered to {t.where} "
                                "(live adapter confirmation timed out)", delivery_errors)
