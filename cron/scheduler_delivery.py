@@ -1,3 +1,4 @@
+# health: allow FILE_LINES -- local MEDIA caption partition wiring on live delivery; offset when caption lands upstream
 """Cron delivery: target resolution (origin/home/explicit/bot-chat/room), transcript mirroring and
 session seeding, live-adapter / relay / standalone send lanes, and ``_deliver_result``.
 
