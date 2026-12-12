@@ -25,7 +25,7 @@ class TestPartitionTextAndImageCaption:
         assert len(media) == 2
 
     def test_voice_not_bundled(self):
-        text, media, caption = BasePlatformAdapter.partition_text_and_image_caption(
+        text, _media, caption = BasePlatformAdapter.partition_text_and_image_caption(
             "Listen",
             [("/tmp/voice.ogg", False)],
             platform="telegram",
@@ -35,7 +35,7 @@ class TestPartitionTextAndImageCaption:
 
     def test_telegram_respects_1024_limit(self):
         long_text = "x" * 1025
-        text, media, caption = BasePlatformAdapter.partition_text_and_image_caption(
+        text, _media, caption = BasePlatformAdapter.partition_text_and_image_caption(
             long_text,
             [("/tmp/a.png", False)],
             platform="telegram",

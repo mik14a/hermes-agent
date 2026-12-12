@@ -390,7 +390,7 @@ class MemoryManager:
         """Merge non-empty prefetch context destined for the user message."""
         return self.prefetch_bundle(query, session_id=session_id).get("user", "")
 
-    def prefetch_bundle(self, query: str, *, session_id: str = "") -> Dict[str, str]:
+    def prefetch_bundle(self, query: str, *, session_id: str = "") -> dict[str, str]:
         """Prefetch once per provider and group the text by injection target.
 
         ``user`` goes on the current user turn; ``system_prepend`` / ``system_append``
@@ -403,9 +403,9 @@ class MemoryManager:
         if not clean_query or not self._owner_allows("prefetch"):
             return dict(empty)
         clean_query = _redact_for_provider(clean_query)
-        user_parts: List[str] = []
-        prepend_parts: List[str] = []
-        append_parts: List[str] = []
+        user_parts: list[str] = []
+        prepend_parts: list[str] = []
+        append_parts: list[str] = []
 
         def _collect(provider: MemoryProvider) -> None:
             text = self._prefetch_provider(provider, clean_query, session_id=session_id)
@@ -416,7 +416,7 @@ class MemoryManager:
             if callable(getter):
                 try:
                     position = getter() or "user"
-                except Exception:
+                except Exception:  # health: allow BLE001 -- provider hooks may raise anything; fall back to user injection
                     position = "user"
             if position == "prepend":
                 prepend_parts.append(text)

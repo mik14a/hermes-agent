@@ -1,3 +1,4 @@
+# health: allow FILE_LINES -- local MEDIA caption carry (partition/caption helpers + wiring); extract to sibling when upstream lands the same
 """Base platform adapter interface; every platform adapter inherits from BasePlatformAdapter."""
 
 import asyncio
@@ -3025,7 +3026,7 @@ class BasePlatformAdapter(_SessionModelSettingsMixin, ABC):
         "telegram", "discord", "slack", "matrix", "signal", "feishu", "weixin",
         "yuanbao", "whatsapp", "wecom", "dingtalk", "mattermost", "bluebubbles", "qqbot",
     })
-    _MEDIA_CAPTION_MAX_LEN: Dict[str, int] = {
+    _MEDIA_CAPTION_MAX_LEN: dict[str, int] = {
         "telegram": 1024, "discord": 2000, "slack": 2000, "matrix": 4000, "signal": 2000,
         "feishu": 2000, "weixin": 2000, "yuanbao": 2000, "whatsapp": 1024, "wecom": 2000,
         "dingtalk": 2000, "mattermost": 4000, "bluebubbles": 2000, "qqbot": 2000,
@@ -3035,10 +3036,10 @@ class BasePlatformAdapter(_SessionModelSettingsMixin, ABC):
     @staticmethod
     def partition_text_and_image_caption(
         text: str,
-        media_files: List[Tuple[str, bool]],
+        media_files: list[tuple[str, bool]],
         *,
         platform: Optional[str] = None,
-    ) -> Tuple[str, List[Tuple[str, bool]], Optional[str]]:
+    ) -> tuple[str, list[tuple[str, bool]], Optional[str]]:
         """Return (remaining_text, media_files, caption) for single-image caption bundling.
 
         When a lone still image can carry the full response text as a native
@@ -3067,10 +3068,10 @@ class BasePlatformAdapter(_SessionModelSettingsMixin, ABC):
     @staticmethod
     def caption_for_image_batch(
         text: str,
-        image_paths: List[str],
+        image_paths: list[str],
         *,
         platform: Optional[str] = None,
-    ) -> Tuple[str, Optional[str]]:
+    ) -> tuple[str, Optional[str]]:
         """Attach response text to the first image when the platform supports it."""
         cleaned = (text or "").strip()
         if not cleaned or not image_paths:
