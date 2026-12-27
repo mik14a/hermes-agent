@@ -679,6 +679,7 @@ def get_custom_provider_wire_model(
             custom_providers = get_compatible_custom_providers(
                 load_config_readonly() if config is None else config)
         except Exception:
+            logger.debug("custom provider list unavailable; sending configured model id", exc_info=True)
             return model
     for entry in _entries_for_route(base_url, custom_providers, config):
         models = entry.get("models")

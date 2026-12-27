@@ -1,3 +1,4 @@
+# health: allow FILE_LINES -- local nested models.<key>.model rewrite on auxiliary requests
 """Shared auxiliary client router for side tasks (compression, search, vision, ...).
 
 Text auto chain: main provider+model → OpenRouter → Nous Portal → custom endpoint →
@@ -6448,6 +6449,7 @@ def _build_call_kwargs(
             from hermes_cli.config_providers import get_custom_provider_wire_model
             wire_model = get_custom_provider_wire_model(model, effective_base) or model
         except Exception:
+            logger.debug("custom wire model lookup failed; sending configured model id", exc_info=True)
             wire_model = model
     kwargs: dict[str, Any] = {"model": wire_model, "messages": without_data_use(messages), "timeout": timeout}
     if no_progress_timeout is not None:

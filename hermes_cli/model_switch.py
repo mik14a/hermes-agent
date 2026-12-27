@@ -1,3 +1,4 @@
+# health: allow FILE_LINES -- local nested models.<key>.model key restore on /model switch
 """Shared model-switching logic for the CLI and gateway /model commands.
 
 Pipeline: parse flags -> alias resolution -> provider resolution -> credential resolution ->

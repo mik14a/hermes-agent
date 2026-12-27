@@ -1,3 +1,4 @@
+# health: allow FILE_LINES -- local nested models.<key>.model rewrite on chat requests
 """API-call helpers extracted from :class:`AIAgent`: non-streaming and streaming
 request drivers, request kwargs builder, assistant-message materializer,
 provider-fallback activator, max-iterations handler, per-turn resource cleanup.
@@ -1524,6 +1525,7 @@ def _apply_custom_wire_model(agent, kwargs: dict) -> None:
         from hermes_cli.config_providers import get_custom_provider_wire_model
         wire = get_custom_provider_wire_model(agent_model, getattr(agent, "base_url", "") or "")
     except Exception:
+        logger.debug("custom wire model lookup failed; keeping in-app model id", exc_info=True)
         return
     if isinstance(wire, str) and wire:
         kwargs["model"] = wire
