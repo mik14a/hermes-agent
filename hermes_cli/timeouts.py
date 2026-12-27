@@ -93,5 +93,8 @@ def _get_model_config(provider_config: dict[str, object], model: str | None) -> 
     if not model:
         return None
     models = provider_config.get("models", {})
-    model_config = models.get(model, {}) if isinstance(models, dict) else {}
+    if not isinstance(models, dict):
+        return None
+    from hermes_cli.config_providers import resolve_configured_model_key
+    model_config = models.get(resolve_configured_model_key(models, model), {})
     return model_config if isinstance(model_config, dict) else None

@@ -1504,12 +1504,29 @@ def build_api_kwargs(agent, api_messages: list, tools_for_api: list | None = Non
     from agent.opencode_affinity import merge_session_affinity_headers
 
     kwargs = _build_api_kwargs_for_mode(agent, api_messages, tools_for_api)
-    return merge_session_affinity_headers(
+    kwargs = merge_session_affinity_headers(
         kwargs,
         getattr(agent, "provider", None),
         getattr(agent, "base_url", None),
         getattr(agent, "session_id", None),
     )
+    _apply_custom_wire_model(agent, kwargs)
+    return kwargs
+
+
+def _apply_custom_wire_model(agent, kwargs: dict) -> None:
+    """Replace the in-app model key with ``models.<key>.model`` on the request."""
+    current = kwargs.get("model")
+    agent_model = getattr(agent, "model", "") or ""
+    if not isinstance(current, str) or not current or current != agent_model:
+        return
+    try:
+        from hermes_cli.config_providers import get_custom_provider_wire_model
+        wire = get_custom_provider_wire_model(agent_model, getattr(agent, "base_url", "") or "")
+    except Exception:
+        return
+    if isinstance(wire, str) and wire:
+        kwargs["model"] = wire
 
 
 def _build_api_kwargs_for_mode(agent, api_messages: list, tools_for_api: list | None = None) -> dict:

@@ -6441,10 +6441,17 @@ def _build_call_kwargs(
     ``no_progress_timeout`` is a Codex-Responses-only extra (consumed by
     ``_CodexCompletionsAdapter.create``'s ``**kwargs`` catch-all); callers must only pass it
     when the resolved client is a ``CodexAuxiliaryClient`` — real SDK clients don't accept it."""
-    kwargs: dict[str, Any] = {"model": model, "messages": without_data_use(messages), "timeout": timeout}
+    effective_base = base_url or (_current_custom_base_url() if provider == "custom" else "")
+    wire_model = model
+    if effective_base:
+        try:
+            from hermes_cli.config_providers import get_custom_provider_wire_model
+            wire_model = get_custom_provider_wire_model(model, effective_base) or model
+        except Exception:
+            wire_model = model
+    kwargs: dict[str, Any] = {"model": wire_model, "messages": without_data_use(messages), "timeout": timeout}
     if no_progress_timeout is not None:
         kwargs["no_progress_timeout"] = no_progress_timeout
-    effective_base = base_url or (_current_custom_base_url() if provider == "custom" else "")
     extra_body = _with_custom_endpoint_extra_body(extra_body, provider, model, effective_base)
     # Per-model fixed/omitted temperature, then Opus 4.7+ sampling bans: it rejects any
     # non-default temperature/top_p/top_k, so drop silently rather than 400 when the aux model flips.

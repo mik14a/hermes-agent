@@ -417,12 +417,67 @@ def get_custom_provider_api_mode(
     return ""
 
 
+_MODEL_MAP_MARKERS = frozenset({"__explicit_model_allowlist__", "__discovered_model_catalog__"})
+
+
+def _nested_wire_model(model_cfg: Any) -> str:
+    """``models.<key>.model`` when it is a non-empty string, else ``""``."""
+    if not isinstance(model_cfg, dict):
+        return ""
+    value = model_cfg.get("model")
+    return value.strip() if isinstance(value, str) else ""
+
+
+def resolve_configured_model_key(models: Any, model: str) -> str:
+    """Map an in-app key or nested wire ``model:`` back to the ``models`` dict key.
+
+    Absent nested ``model:`` leaves *model* unchanged when it is already a key.
+    """
+    if not isinstance(model, str) or not model.strip() or not isinstance(models, dict):
+        return model
+    wanted = model.strip()
+    if wanted in models and wanted not in _MODEL_MAP_MARKERS:
+        return wanted
+    lowered = wanted.lower()
+    for key, cfg in models.items():
+        if not isinstance(key, str) or key in _MODEL_MAP_MARKERS:
+            continue
+        if key.strip().lower() == lowered:
+            return key
+        wire = _nested_wire_model(cfg)
+        if wire and wire.lower() == lowered:
+            return key
+    return wanted
+
+
+def resolve_configured_wire_model(models: Any, model: str) -> str:
+    """Wire/API model name for *model*: nested ``model:`` if set, else the dict key."""
+    if not isinstance(model, str) or not model.strip():
+        return model
+    if not isinstance(models, dict):
+        return model.strip()
+    key = resolve_configured_model_key(models, model)
+    wire = _nested_wire_model(models.get(key))
+    return wire or (key if key in models else model.strip())
+
+
+def _model_is_declared(models: Any, model: str) -> bool:
+    if not isinstance(models, dict) or not isinstance(model, str) or not model.strip():
+        return False
+    key = resolve_configured_model_key(models, model)
+    return key in models and key not in _MODEL_MAP_MARKERS
+
+
 def _route_model_cfg(entry: dict[str, Any], model: str) -> Optional[dict[str, Any]]:
-    """Return ``entry.models[model]`` when both are mappings, else None."""
+    """Return ``entry.models[model]`` when both are mappings, else None.
+
+    *model* may be the dict key or the nested wire ``model:`` value.
+    """
     models = entry.get("models")
     if not isinstance(models, dict):
         return None
-    model_cfg = models.get(model)
+    key = resolve_configured_model_key(models, model)
+    model_cfg = models.get(key)
     return model_cfg if isinstance(model_cfg, dict) else None
 
 
@@ -604,6 +659,32 @@ def get_custom_provider_context_length(
         if ctx is not None:
             return ctx
     return None
+
+
+def get_custom_provider_wire_model(
+    model: str,
+    base_url: str,
+    custom_providers: Optional[list[dict[str, Any]]] = None,
+    config: Optional[dict[str, Any]] = None) -> str:
+    """OpenAI-compat request ``model`` for a custom-provider route.
+
+    Uses ``models.<key>.model`` when that nested field is set; otherwise the
+    configured key (or *model* itself when the route does not declare it).
+    """
+    from hermes_cli.config import get_compatible_custom_providers, load_config_readonly
+    if not model or not base_url:
+        return model
+    if custom_providers is None:
+        try:
+            custom_providers = get_compatible_custom_providers(
+                load_config_readonly() if config is None else config)
+        except Exception:
+            return model
+    for entry in _entries_for_route(base_url, custom_providers, config):
+        models = entry.get("models")
+        if _model_is_declared(models, model):
+            return resolve_configured_wire_model(models, model)
+    return model
 
 
 def get_custom_provider_model_capability(

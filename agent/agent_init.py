@@ -1602,7 +1602,10 @@ def _warn_invalid_custom_provider_context_length(agent, _custom_providers) -> No
         if normalize_route_base_url(_cp_entry.get("base_url")) != _target:
             continue
         _cp_models = _cp_entry.get("models", {})
-        _cp_model_cfg = _cp_models.get(agent.model, {}) if isinstance(_cp_models, dict) else None
+        from hermes_cli.config_providers import resolve_configured_model_key
+        _cp_model_cfg = (
+            _cp_models.get(resolve_configured_model_key(_cp_models, agent.model), {})
+            if isinstance(_cp_models, dict) else None)
         _cp_ctx = _cp_model_cfg.get("context_length") if isinstance(_cp_model_cfg, dict) else None
         if _cp_ctx is not None and _positive_int(_cp_ctx) is None:
             _warn_invalid_config_int(

@@ -274,14 +274,8 @@ def _declared_model_efforts(entry: dict[str, Any], model: str) -> tuple[str, ...
     models = entry.get("models")
     if not isinstance(models, dict):
         return ()
-    model_cfg = models.get(model)
-    if not isinstance(model_cfg, dict):
-        target = model.strip().lower()
-        model_cfg = next(
-            (cfg for key, cfg in models.items()
-             if str(key).strip().lower() == target and isinstance(cfg, dict)),
-            None,
-        )
+    from hermes_cli.config_providers import resolve_configured_model_key
+    model_cfg = models.get(resolve_configured_model_key(models, model))
     if not isinstance(model_cfg, dict):
         return ()
     return _normalize_declared_efforts(model_cfg.get("reasoning_efforts"))

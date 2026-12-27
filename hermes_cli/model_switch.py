@@ -1037,6 +1037,10 @@ def _resolve_named_custom_model_id(model_name: str, target_provider: str, custom
             for model_id in _declared_model_ids(entry.get("models")):
                 if model_id.lower() == candidate.lower():
                     return model_id
+            from hermes_cli.config_providers import resolve_configured_model_key
+            resolved = resolve_configured_model_key(entry.get("models"), candidate)
+            if resolved != candidate:
+                return resolved
     return model_name
 
 
@@ -1127,14 +1131,38 @@ def _config_declares_model(
     if user_providers:
         from hermes_cli.config import is_provider_enabled
         cfg = user_providers.get(target_provider)
-        if cfg is not None and is_provider_enabled(cfg) and new_model in _declared_model_ids(cfg.get("models", {})):
+        if cfg is not None and is_provider_enabled(cfg) and _models_declare(cfg.get("models", {}), new_model):
             return True
     for entry in _custom_entries(custom_providers):
         if (target_provider.lower() in _entry_aliases(entry) or entry.get("base_url", "") == base_url) and (
-            new_model == entry.get("model", "") or new_model in _declared_model_ids(entry.get("models", {}))
+            new_model == entry.get("model", "") or _models_declare(entry.get("models", {}), new_model)
         ):
             return True
     return False
+
+
+def _models_declare(models: Any, model: str) -> bool:
+    from hermes_cli.config_providers import _model_is_declared
+    return model in _declared_model_ids(models) or _model_is_declared(models, model)
+
+
+def _configured_model_key_for_switch(
+    new_model: str, target_provider: str, base_url: str, user_providers, custom_providers) -> str:
+    """Keep the in-app ``models`` key when the user typed the nested wire ``model:``."""
+    from hermes_cli.config_providers import resolve_configured_model_key
+    if user_providers:
+        from hermes_cli.config import is_provider_enabled
+        cfg = user_providers.get(target_provider)
+        if cfg is not None and is_provider_enabled(cfg):
+            resolved = resolve_configured_model_key(cfg.get("models"), new_model)
+            if resolved != new_model:
+                return resolved
+    for entry in _custom_entries(custom_providers):
+        if target_provider.lower() in _entry_aliases(entry) or entry.get("base_url", "") == base_url:
+            resolved = resolve_configured_model_key(entry.get("models"), new_model)
+            if resolved != new_model:
+                return resolved
+    return new_model
 
 
 def _apply_direct_alias_endpoint(st: _Switch, da: DirectAlias) -> None:
@@ -1652,6 +1680,8 @@ def _validate_switch(st: _Switch) -> Optional[ModelSwitchResult]:
     from hermes_cli.models_local import _get_ollama_request_headers
     from hermes_cli.models_validate import validate_requested_model
     st.new_model = _resolve_named_custom_model_id(st.new_model, st.target_provider, st.custom_providers)
+    st.new_model = _configured_model_key_for_switch(
+        st.new_model, st.target_provider, st.base_url, st.user_providers, st.custom_providers)
     st.new_model = normalize_model_for_provider(st.new_model, st.target_provider)
 
     from hermes_cli.chat_catalog import is_known_non_chat_model

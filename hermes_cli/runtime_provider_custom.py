@@ -202,7 +202,10 @@ def _lift_model_capabilities(entry: dict[str, Any], model: Optional[str], result
     """Copy explicit boolean per-model capabilities into the runtime."""
     capabilities = _filter_capabilities(entry.get("capabilities"))
     models = entry.get("models")
-    model_config = models.get(model) if isinstance(models, dict) and model else None
+    from hermes_cli.config_providers import resolve_configured_model_key
+    model_config = (
+        models.get(resolve_configured_model_key(models, model))
+        if isinstance(models, dict) and model else None)
     if isinstance(model_config, dict):
         capabilities.update(_filter_capabilities(model_config))
     if capabilities:
@@ -891,7 +894,8 @@ def _apply_custom_provider_extras(custom_provider: dict[str, Any], target_model:
     ``default_model``). ``extra_headers`` may carry credentials — NEVER log them."""
     model_name = target_model or custom_provider.get("model")
     if model_name:
-        result["model"] = model_name
+        from hermes_cli.config_providers import resolve_configured_model_key
+        result["model"] = resolve_configured_model_key(custom_provider.get("models"), model_name)
     _lift_model_capabilities(custom_provider, model_name, result)
 
     if custom_provider.get("extra_headers"):
